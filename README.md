@@ -138,9 +138,11 @@ For VirtualBox (Kali + Ubuntu Sensor + Ubuntu Victim) live lab setup instruction
 
 ---
 
-## 6. Actual Evaluation Results
+## 6. Actual Evaluation Results (Synthetic Offline Suite)
 
-The measurements below were produced on Windows 11 by running `netpulse evaluate` on the deterministic synthetic Scapy PCAP suite ([manifest.json](file:///d:/Personal%20project/NetPulse/data/sample_pcaps/manifest.json)):
+> **Evaluation Scope Note:** The results below are measured on **deterministic synthetic Scapy PCAPs** (`data/sample_pcaps/`) to verify offline detection logic and threshold behavior reproducibly on Windows 11. They do **not** represent real-world or enterprise network performance.
+
+The measurements below were produced on Windows 11 by running `netpulse evaluate` on [data/sample_pcaps/manifest.json](data/sample_pcaps/manifest.json):
 
 - **Training dataset (`exp_00_train_benign.pcap`)**: `60` benign windows, `581` packets.
 - **Evaluation dataset (`exp_01`–`exp_05`)**: `5` separate capture sessions (`1` benign, `4` attack), `1,195` total packets processed.
