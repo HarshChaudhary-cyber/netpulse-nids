@@ -192,10 +192,7 @@ class ArpSpoofingMonitor:
                     reasons.append(
                         f"ARP IP-to-MAC mapping changed for {ip}: {history[-1]} -> {mac}"
                     )
-                if mac not in history:
-                    history.append(mac)
-                else:
-                    history.append(mac)
+                history.append(mac)
 
             if reasons:
                 alerts.append(

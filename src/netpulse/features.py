@@ -44,6 +44,16 @@ class TcpConnectionTracker:
 
         if pkt.is_syn:
             key = (pkt.src_ip, pkt.src_port, pkt.dst_ip, pkt.dst_port)
+            existing = self._active.get(key)
+            # Treat identical in-flight SYN (same 4-tuple and seq) as a retransmission,
+            # not a separate failed connection attempt.
+            if (
+                existing is not None
+                and not existing.completed
+                and not existing.rst_seen
+                and existing.syn_seq == pkt.tcp_seq
+            ):
+                return
             state = _TcpHandshakeState(
                 client_ip=pkt.src_ip,
                 client_port=pkt.src_port,

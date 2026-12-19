@@ -316,6 +316,7 @@ def save_evaluation_artifacts(
     experiment_df: pd.DataFrame,
     threshold_metrics: list[ClassificationMetrics],
     output_dir: str | Path,
+    baseline_windows: Optional[int] = None,
 ) -> dict[str, Path]:
     """Save CSV, JSON, and Matplotlib plots from experimental runs."""
     out_dir = Path(output_dir)
@@ -328,8 +329,36 @@ def save_evaluation_artifacts(
     thresh_csv = out_dir / "threshold_sweep.csv"
     thresh_df.to_csv(thresh_csv, index=False)
 
+    first_sweep = threshold_metrics[0] if threshold_metrics else None
+    total_eval_windows = (
+        (first_sweep.tp + first_sweep.fp + first_sweep.tn + first_sweep.fn)
+        if first_sweep is not None
+        else 0
+    )
+    dataset_summary = {
+        "session_count": int(len(experiment_df)),
+        "benign_sessions": int((experiment_df["ground_truth_label"] == 0).sum())
+        if not experiment_df.empty
+        else 0,
+        "attack_sessions": int((experiment_df["ground_truth_label"] == 1).sum())
+        if not experiment_df.empty
+        else 0,
+        "total_packets_processed": int(experiment_df["packets_processed"].sum())
+        if not experiment_df.empty
+        else 0,
+        "baseline_training_windows": baseline_windows,
+        "threshold_sweep_windows_total": total_eval_windows,
+        "threshold_sweep_positive_windows": (first_sweep.tp + first_sweep.fn)
+        if first_sweep is not None
+        else 0,
+        "threshold_sweep_negative_windows": (first_sweep.tn + first_sweep.fp)
+        if first_sweep is not None
+        else 0,
+    }
+
     summary_json = out_dir / "evaluation_summary.json"
     summary_payload = {
+        "dataset_summary": dataset_summary,
         "experiments": experiment_df.to_dict(orient="records"),
         "threshold_sweep": [m.to_dict() for m in threshold_metrics],
     }

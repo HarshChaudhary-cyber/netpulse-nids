@@ -8,8 +8,6 @@ from pathlib import Path
 import sys
 from typing import Optional
 
-from scapy.utils import wrpcap  # type: ignore[attr-defined]
-
 from netpulse.alerts import AlertStore, format_alert_summary
 from netpulse.anomaly import ZScoreDetector
 from netpulse.baseline import TrafficBaseline, fit_baseline
@@ -104,16 +102,21 @@ def _cmd_capture(args: argparse.Namespace) -> int:
 
 
 def _cmd_train_baseline(args: argparse.Namespace) -> int:
-    cfg = load_config(args.config)
-    packets, stats = read_pcap(args.pcap)
-    windows = extract_window_features(packets, window_seconds=cfg.windowing.window_seconds)
-    baseline = fit_baseline(
-        windows=windows,
-        feature_names=cfg.anomaly.monitored_features,
-        window_seconds=cfg.windowing.window_seconds,
-        source=str(args.pcap),
-        metadata={"capture_stats": stats.to_dict()},
-    )
+    try:
+        cfg = load_config(args.config)
+        packets, stats = read_pcap(args.pcap)
+        windows = extract_window_features(packets, window_seconds=cfg.windowing.window_seconds)
+        baseline = fit_baseline(
+            windows=windows,
+            feature_names=cfg.anomaly.monitored_features,
+            window_seconds=cfg.windowing.window_seconds,
+            source=str(args.pcap),
+            metadata={"capture_stats": stats.to_dict()},
+        )
+    except (FileNotFoundError, CaptureError, ValueError) as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 2
+
     out_path = Path(args.out or cfg.baseline.path)
     baseline.save(out_path)
     print(
@@ -125,8 +128,16 @@ def _cmd_train_baseline(args: argparse.Namespace) -> int:
 
 
 def _cmd_analyze(args: argparse.Namespace) -> int:
-    cfg: NetPulseConfig = load_config(args.config)
+    try:
+        cfg: NetPulseConfig = load_config(args.config)
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 2
+
     if args.z_threshold is not None:
+        if args.z_threshold <= 0:
+            print("[ERROR] --z-threshold must be positive.", file=sys.stderr)
+            return 2
         cfg.anomaly.z_threshold = args.z_threshold
 
     if bool(args.pcap) == bool(args.live):
@@ -134,7 +145,11 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
         return 2
 
     if args.pcap:
-        packets, stats = read_pcap(args.pcap)
+        try:
+            packets, stats = read_pcap(args.pcap)
+        except (FileNotFoundError, CaptureError) as exc:
+            print(f"[ERROR] {exc}", file=sys.stderr)
+            return 2
     else:
         iface = args.iface if args.iface is not None else cfg.capture.interface
         try:
@@ -152,6 +167,9 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
     windows = extract_window_features(packets, window_seconds=cfg.windowing.window_seconds)
     baseline_path = args.baseline or cfg.baseline.path
     z_detector: Optional[ZScoreDetector] = None
+    if args.baseline is not None and not Path(args.baseline).exists():
+        print(f"[ERROR] Baseline file not found: {args.baseline}", file=sys.stderr)
+        return 2
     if baseline_path and Path(baseline_path).exists():
         baseline = TrafficBaseline.load(baseline_path)
         z_detector = ZScoreDetector(
@@ -195,12 +213,18 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
 
 
 def _cmd_evaluate(args: argparse.Namespace) -> int:
-    cfg = load_config(args.config)
-    baseline = TrafficBaseline.load(args.baseline)
-    manifest_raw = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
-    specs = [LabeledCaptureSpec(**item) for item in manifest_raw]
-
-    exp_df, labeled_windows, _ = run_capture_experiments(specs, baseline, cfg)
+    try:
+        cfg = load_config(args.config)
+        baseline = TrafficBaseline.load(args.baseline)
+        manifest_path = Path(args.manifest)
+        if not manifest_path.exists():
+            raise FileNotFoundError(f"Manifest file not found: {manifest_path}")
+        manifest_raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+        specs = [LabeledCaptureSpec(**item) for item in manifest_raw]
+        exp_df, labeled_windows, _ = run_capture_experiments(specs, baseline, cfg)
+    except (FileNotFoundError, CaptureError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        print(f"[ERROR] {exc}", file=sys.stderr)
+        return 2
     thresh_metrics = evaluate_labeled_windows(
         labeled_windows=labeled_windows,
         baseline=baseline,
@@ -211,8 +235,19 @@ def _cmd_evaluate(args: argparse.Namespace) -> int:
         fallback_std=cfg.baseline.fallback_std,
     )
     out_dir = Path(args.out_dir or cfg.evaluation.results_dir)
-    artifacts = save_evaluation_artifacts(exp_df, thresh_metrics, out_dir)
+    artifacts = save_evaluation_artifacts(
+        exp_df,
+        thresh_metrics,
+        out_dir,
+        baseline_windows=baseline.sample_count,
+    )
 
+    total_pkts = int(exp_df["packets_processed"].sum()) if not exp_df.empty else 0
+    print(
+        f"Dataset Summary: sessions={len(exp_df)}, packets={total_pkts}, "
+        f"baseline_windows={baseline.sample_count}, "
+        f"evaluated_windows={len(labeled_windows)}"
+    )
     print("Experiment Summary:")
     print(exp_df.to_string(index=False))
     print("\nThreshold Sweep:")
