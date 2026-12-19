@@ -91,35 +91,46 @@ $$z_{\text{MAD}} = 0.67449 \cdot \frac{x - \text{median}}{\text{MAD}}$$
 
 ## 5. Installation & Reproducing Experiments
 
-### Environment Setup
+### Environment Setup (Windows 11 & Linux)
 
-```bash
+```powershell
 git clone https://github.com/HarshChaudhary-cyber/netpulse-nids.git
 cd netpulse-nids
 python -m venv .venv
 ```
 
 Activate the virtual environment:
-- **Ubuntu Linux / macOS**: `source .venv/bin/activate`
 - **Windows PowerShell**: `.\.venv\Scripts\Activate.ps1`
+- **Ubuntu Linux / macOS**: `source .venv/bin/activate`
 
 Install dependencies and package:
-```bash
+```powershell
 pip install -r requirements.txt
 pip install -e .
 ```
 
+> **Windows Note:** Offline PCAP parsing, baseline training, anomaly scoring, and evaluation work on Windows 11 with **no** Npcap driver, VirtualBox, or Linux utilities required. Npcap (with WinPcap-compatible mode) is only required if you later run live NIC capture (`netpulse capture` / `netpulse analyze --live`) on Windows; `netpulse interfaces` lists adapter identifiers, while live capture raises a clear `CaptureError` when no libpcap/Npcap provider is present.
+
 Run automated tests:
-```bash
+```powershell
 pytest
 ```
 
-### Reproduce the Included Offline Evaluation
+### One-Command Windows Offline Demo
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run_windows_demo.ps1
+```
+
+Pass `-RegeneratePcaps` only if you want to overwrite the existing synthetic PCAPs and retrain `data\baselines\normal_baseline.json`.
+
+### Reproduce the Included Offline Evaluation Manually
 All training and evaluation captures are strictly separated by capture session (`exp_00` for training; `exp_01`–`exp_05` for evaluation):
 
-```bash
+```powershell
 python scripts/generate_sample_pcaps.py
 netpulse train-baseline --pcap data/sample_pcaps/exp_00_train_benign.pcap --config configs/netpulse.example.yaml
+netpulse analyze --pcap data/sample_pcaps/exp_02_port_scan_syn.pcap --baseline data/baselines/normal_baseline.json --config configs/netpulse.example.yaml
 netpulse evaluate --manifest data/sample_pcaps/manifest.json --baseline data/baselines/normal_baseline.json --config configs/netpulse.example.yaml
 ```
 
@@ -129,17 +140,21 @@ For VirtualBox (Kali + Ubuntu Sensor + Ubuntu Victim) live lab setup instruction
 
 ## 6. Actual Evaluation Results
 
-The measurements below were produced by running `netpulse evaluate` on the deterministic synthetic Scapy PCAP suite (`data/sample_pcaps/manifest.json`) against a baseline trained exclusively on `exp_00_train_benign.pcap` (`60` windows, `581` packets).
+The measurements below were produced on Windows 11 by running `netpulse evaluate` on the deterministic synthetic Scapy PCAP suite ([manifest.json](file:///d:/Personal%20project/NetPulse/data/sample_pcaps/manifest.json)):
+
+- **Training dataset (`exp_00_train_benign.pcap`)**: `60` benign windows, `581` packets.
+- **Evaluation dataset (`exp_01`–`exp_05`)**: `5` separate capture sessions (`1` benign, `4` attack), `1,195` total packets processed.
+- **Threshold sweep dataset (`exp_01`–`exp_04`)**: `78` evaluated `(src_ip, window)` slices (`3` positive attacker windows, `75` negative benign/background windows).
 
 ### Session-Level Experiment Results (`z_threshold = 3.0`)
 
 | Experiment | Category | Attack Type | Ground Truth | Detected | Alert Categories | Max Z-Score | Packets | Throughput (pkt/s) | Wall Latency (ms) | Peak Memory (MB) | Detection Latency (s) |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| `exp_01` | benign | `none` | 0 | 1 | `statistical_anomaly` (2 windows) | 3.6295 | 333 | 725.38 | 459.07 | 0.5956 | — |
-| `exp_02` | attack | `port_scan` | 1 | 1 | `port_scan` | 44.0000 | 241 | 800.63 | 301.01 | 0.5383 | 8.05 |
-| `exp_03` | attack | `port_scan` | 1 | 1 | `port_scan` | 10.4893 | 154 | 722.88 | 213.04 | 0.4023 | 9.05 |
-| `exp_04` | attack | `syn_flood` | 1 | 1 | `syn_flood` | 140.6120 | 362 | 843.93 | 428.95 | 0.5817 | 9.05 |
-| `exp_05` | attack | `arp_spoofing_indicator` | 1 | 1 | `arp_spoofing_indicator` | 2.3643 | 105 | 751.37 | 139.74 | 0.3806 | 11.95 |
+| `exp_01` | benign | `none` | 0 | 1 | `statistical_anomaly` (2 windows) | 3.6295 | 333 | 1052.54 | 316.38 | 0.5959 | — |
+| `exp_02` | attack | `port_scan` | 1 | 1 | `port_scan` | 44.0000 | 241 | 1140.61 | 211.29 | 0.5383 | 8.05 |
+| `exp_03` | attack | `port_scan` | 1 | 1 | `port_scan` | 10.4893 | 154 | 920.59 | 167.28 | 0.4022 | 9.05 |
+| `exp_04` | attack | `syn_flood` | 1 | 1 | `syn_flood` | 140.6120 | 362 | 1219.54 | 296.83 | 0.5817 | 9.05 |
+| `exp_05` | attack | `arp_spoofing_indicator` | 1 | 1 | `arp_spoofing_indicator` | 2.3643 | 105 | 1139.91 | 92.11 | 0.3805 | 11.95 |
 
 ### Window-Level Z-Score Threshold Sweep (`exp_01`–`exp_04`, 78 windows)
 
@@ -156,6 +171,11 @@ The measurements below were produced by running `netpulse evaluate` on the deter
 | 5.0 | 3 | 1 | 74 | 0 | 0.7500 | 1.0000 | 0.8571 | 0.0133 |
 | 6.0 | 3 | 1 | 74 | 0 | 0.7500 | 1.0000 | 0.8571 | 0.0133 |
 
+### Investigation of False Positives
+
+- **Benign session (`exp_01`, 2 FPs at $z=3.0$)**: Window 5 includes a 7-connection benign client burst from `192.168.56.10` (`tcp_syn_count=7`, $z=3.40$, whereas `mad_z=1.69` stays below threshold) plus the symmetrical server-side reply burst from `192.168.56.20` across 14 ephemeral client ports (`unique_dst_ports` $z=3.63$, `tcp_syn_ack_count` $z=3.51$). Both disappear at $z \ge 4.0$.
+- **Background victim reply (`exp_02`, 1 FP at $z \ge 4.0$)**: Because `exp_02` only labels attacker IP `192.168.56.50` as positive (`1`), the victim server `192.168.56.20` sending 44 `TCP RST` packets back to the scanner triggers a `statistical_anomaly` alert (`tcp_rst_count=44`, $z=44.0$ against zero-variance benign baseline). This illustrates a real trade-off of shared per-IP baselines that combine client and server roles.
+
 ![Z-Score Threshold Sweep](outputs/evaluation/threshold_metrics_combined.png)
 
 ---
@@ -166,13 +186,13 @@ The measurements below were produced by running `netpulse evaluate` on the deter
 - **Fixed Window Boundaries**: A scan or burst split evenly across two consecutive 10-second windows reduces per-window counts.
 - **Static Baseline Assumption**: Traffic volume changes (e.g., legitimate software updates) can trigger Z-score alerts until the baseline is updated.
 - **Encrypted Traffic Visibility**: SSH brute-force correlation via victim `auth.log` is deferred as future work; encrypted SSH packet headers alone cannot reveal authentication failures.
-- **Prototype Throughput**: Python + Scapy parsing measured ~660–844 pkt/s in end-to-end evaluated runs (~3,669 pkt/s in raw `analyze` replay); this is suitable for controlled lab evaluation, not high-throughput production networks.
+- **Prototype Throughput**: Python + Scapy offline parsing measured ~921–1,220 pkt/s in evaluated runs with `tracemalloc` profiling (~2,624–4,557 pkt/s in `analyze` replay); this is suitable for controlled lab evaluation, not high-throughput production networks.
 
 ---
 
-## 8. Future Research Directions
+## 8. Future Linux Deployment & Research Directions
 
-1. Execute full multi-VM VirtualBox captures (Kali attacker, Ubuntu sensor, Ubuntu server) with `tcpdump` and benchmark against Suricata rules.
+1. Deploy on Ubuntu Linux inside an isolated VirtualBox lab (Kali attacker, Ubuntu sensor, Ubuntu server), verify live Layer-2 capture with `tcpdump` and `netpulse analyze --live`, and benchmark against Suricata rules.
 2. Add SSH brute-force correlation combining repeated port-22 connection attempts with victim `/var/log/auth.log` failure counts.
 3. Compare static Z-score and Median/MAD baselines against rolling/EWMA adaptive baselines and `scikit-learn` unsupervised models (Isolation Forest, One-Class SVM).
 4. Add optional sliding-window aggregation and a lightweight Streamlit telemetry viewer.
