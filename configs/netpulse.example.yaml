@@ -1,0 +1,64 @@
+# NetPulse Configuration Example
+# Copy to configs/netpulse.yaml and adjust for your interface and lab network.
+
+capture:
+  interface: null # e.g. "eth0", "enp0s8", or null for Scapy default
+  bpf_filter: ""  # e.g. "ip or arp"
+  promisc: true
+  timeout_seconds: null
+  packet_limit: null
+
+windowing:
+  window_seconds: 10.0
+
+baseline:
+  path: "data/baselines/normal_baseline.json"
+  min_windows: 5
+  zero_std_epsilon: 1.0e-6
+  fallback_std: 1.0
+
+anomaly:
+  z_threshold: 3.0
+  enable_mad_comparison: true
+  mad_threshold: 3.5
+  monitored_features:
+    - packet_count
+    - total_bytes
+    - packets_per_sec
+    - bytes_per_sec
+    - unique_dst_ips
+    - unique_dst_ports
+    - tcp_syn_count
+    - tcp_syn_ack_count
+    - tcp_rst_count
+    - tcp_conn_attempts
+    - iat_mean
+    - iat_std
+
+detectors:
+  port_scan:
+    enabled: true
+    min_unique_dst_ports: 15
+    min_syn_count: 10
+    min_z_score: 3.0
+    max_completion_ratio: 0.35
+
+  syn_flood:
+    enabled: true
+    min_syn_per_sec: 15.0
+    min_syn_count: 50
+    min_z_score: 3.0
+    max_completion_ratio: 0.20
+
+  arp_spoofing:
+    enabled: true
+    alert_on_mac_change: true
+    alert_on_gratuitous_conflict: true
+
+storage:
+  alerts_jsonl_path: "outputs/alerts.jsonl"
+  sqlite_db_path: "outputs/netpulse.db"
+
+evaluation:
+  thresholds: [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0]
+  results_dir: "outputs/evaluation"

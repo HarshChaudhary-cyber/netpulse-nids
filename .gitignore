@@ -1,0 +1,35 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment & credentials
+.env
+*.pem
+*.key
+
+# VirtualBox / VM images
+*.ova
+*.ovf
+*.vdi
+*.vmdk
+*.vbox*
+
+# Runtime logs, databases, and large raw captures
+*.log
+*.db
+*.sqlite
+*.sqlite3
+outputs/alerts.jsonl
+data/raw/
+data/captures/
+*.pcapng
+outputs/tmp/
