@@ -1,0 +1,139 @@
+{
+  "window_seconds": 10.0,
+  "sample_count": 60,
+  "created_at": "2026-12-19T12:32:00.749855+00:00",
+  "source": "data/sample_pcaps/exp_00_train_benign.pcap",
+  "features": {
+    "packet_count": {
+      "feature": "packet_count",
+      "count": 60,
+      "mean": 9.683333333333334,
+      "std": 5.628293135207087,
+      "median": 10.0,
+      "mad": 3.0,
+      "min_val": 1.0,
+      "max_val": 22.0
+    },
+    "total_bytes": {
+      "feature": "total_bytes",
+      "count": 60,
+      "mean": 1162.0666666666666,
+      "std": 903.3224336907832,
+      "median": 1035.5,
+      "mad": 410.5,
+      "min_val": 42.0,
+      "max_val": 3607.0
+    },
+    "packets_per_sec": {
+      "feature": "packets_per_sec",
+      "count": 60,
+      "mean": 0.9683333333333333,
+      "std": 0.5628293135207086,
+      "median": 1.0,
+      "mad": 0.30000000000000004,
+      "min_val": 0.1,
+      "max_val": 2.2
+    },
+    "bytes_per_sec": {
+      "feature": "bytes_per_sec",
+      "count": 60,
+      "mean": 116.20666666666668,
+      "std": 90.33224336907833,
+      "median": 103.55,
+      "mad": 41.05000000000001,
+      "min_val": 4.2,
+      "max_val": 360.7
+    },
+    "unique_dst_ips": {
+      "feature": "unique_dst_ips",
+      "count": 60,
+      "mean": 2.0,
+      "std": 0.6377928041432807,
+      "median": 2.0,
+      "mad": 0.0,
+      "min_val": 1.0,
+      "max_val": 3.0
+    },
+    "unique_dst_ports": {
+      "feature": "unique_dst_ports",
+      "count": 60,
+      "mean": 3.466666666666667,
+      "std": 2.9021714060434984,
+      "median": 3.0,
+      "mad": 1.0,
+      "min_val": 0.0,
+      "max_val": 11.0
+    },
+    "tcp_syn_count": {
+      "feature": "tcp_syn_count",
+      "count": 60,
+      "mean": 1.7166666666666666,
+      "std": 1.5523810761696748,
+      "median": 2.0,
+      "mad": 2.0,
+      "min_val": 0.0,
+      "max_val": 4.0
+    },
+    "tcp_syn_ack_count": {
+      "feature": "tcp_syn_ack_count",
+      "count": 60,
+      "mean": 1.7166666666666666,
+      "std": 3.503468821798009,
+      "median": 0.0,
+      "mad": 0.0,
+      "min_val": 0.0,
+      "max_val": 11.0
+    },
+    "tcp_rst_count": {
+      "feature": "tcp_rst_count",
+      "count": 60,
+      "mean": 0.0,
+      "std": 0.0,
+      "median": 0.0,
+      "mad": 0.0,
+      "min_val": 0.0,
+      "max_val": 0.0
+    },
+    "tcp_conn_attempts": {
+      "feature": "tcp_conn_attempts",
+      "count": 60,
+      "mean": 1.7166666666666666,
+      "std": 1.5523810761696748,
+      "median": 2.0,
+      "mad": 2.0,
+      "min_val": 0.0,
+      "max_val": 4.0
+    },
+    "iat_mean": {
+      "feature": "iat_mean",
+      "count": 60,
+      "mean": 0.4914110380280343,
+      "std": 0.3251064686554465,
+      "median": 0.49426808238568887,
+      "mad": 0.27356896400451663,
+      "min_val": 0.0,
+      "max_val": 1.1481889997209822
+    },
+    "iat_std": {
+      "feature": "iat_std",
+      "count": 60,
+      "mean": 0.8112367075781106,
+      "std": 0.5583428163924941,
+      "median": 0.8301968662508905,
+      "mad": 0.39019579071376276,
+      "min_val": 0.0,
+      "max_val": 1.7906028490077504
+    }
+  },
+  "metadata": {
+    "capture_stats": {
+      "source": "data/sample_pcaps/exp_00_train_benign.pcap",
+      "packets_captured": 581,
+      "packets_processed": 581,
+      "packets_dropped": null,
+      "parse_errors": 0,
+      "elapsed_seconds": 0.20435970003018156,
+      "throughput_pps": 2843.03
+    }
+  }
+}

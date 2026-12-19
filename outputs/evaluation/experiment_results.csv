@@ -1,0 +1,6 @@
+experiment_id,traffic_category,capture_file,ground_truth_label,attack_type,detection_result,alert_count,alert_categories,max_z_score,packets_captured,packets_processed,parse_errors,throughput_pps,wall_latency_ms,cpu_time_ms,peak_memory_mb,detection_latency_s
+exp_01,benign,data/sample_pcaps/exp_01_eval_benign.pcap,0,none,1,2,statistical_anomaly,3.6295,333,333,0,725.38,459.07,421.88,0.5956,60.0
+exp_02,attack,data/sample_pcaps/exp_02_port_scan_syn.pcap,1,port_scan,1,1,port_scan,44.0,241,241,0,800.63,301.01,265.62,0.5383,8.05
+exp_03,attack,data/sample_pcaps/exp_03_port_scan_slow.pcap,1,port_scan,1,1,port_scan,10.4893,154,154,0,722.88,213.04,187.5,0.4023,9.05
+exp_04,attack,data/sample_pcaps/exp_04_syn_flood_limited.pcap,1,syn_flood,1,1,syn_flood,140.612,362,362,0,843.93,428.95,359.38,0.5817,9.05
+exp_05,attack,data/sample_pcaps/exp_05_arp_spoofing_indicator.pcap,1,arp_spoofing_indicator,1,1,arp_spoofing_indicator,2.3643,105,105,0,751.37,139.74,140.62,0.3806,11.95

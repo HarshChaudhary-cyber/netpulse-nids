@@ -1,0 +1,42 @@
+[
+  {
+    "experiment_id": "exp_01",
+    "traffic_category": "benign",
+    "capture_file": "data/sample_pcaps/exp_01_eval_benign.pcap",
+    "ground_truth_label": 0,
+    "attack_type": "none",
+    "target_src_ip": null
+  },
+  {
+    "experiment_id": "exp_02",
+    "traffic_category": "attack",
+    "capture_file": "data/sample_pcaps/exp_02_port_scan_syn.pcap",
+    "ground_truth_label": 1,
+    "attack_type": "port_scan",
+    "target_src_ip": "192.168.56.50"
+  },
+  {
+    "experiment_id": "exp_03",
+    "traffic_category": "attack",
+    "capture_file": "data/sample_pcaps/exp_03_port_scan_slow.pcap",
+    "ground_truth_label": 1,
+    "attack_type": "port_scan",
+    "target_src_ip": "192.168.56.51"
+  },
+  {
+    "experiment_id": "exp_04",
+    "traffic_category": "attack",
+    "capture_file": "data/sample_pcaps/exp_04_syn_flood_limited.pcap",
+    "ground_truth_label": 1,
+    "attack_type": "syn_flood",
+    "target_src_ip": "192.168.56.60"
+  },
+  {
+    "experiment_id": "exp_05",
+    "traffic_category": "attack",
+    "capture_file": "data/sample_pcaps/exp_05_arp_spoofing_indicator.pcap",
+    "ground_truth_label": 1,
+    "attack_type": "arp_spoofing_indicator",
+    "target_src_ip": "192.168.56.1"
+  }
+]
