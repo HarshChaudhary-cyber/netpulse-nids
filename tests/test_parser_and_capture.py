@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from scapy.layers.inet import ICMP, IP, TCP, UDP
+from scapy.layers.inet6 import IPv6
 from scapy.layers.l2 import ARP, Ether
+from scapy.packet import Raw
 from scapy.utils import wrpcap
 
-from netpulse.capture import read_pcap
+from netpulse.capture import CaptureError, read_pcap
 from netpulse.parser import parse_packet
 
 
@@ -72,3 +75,40 @@ def test_read_pcap_and_packet_limit(tmp_path: Path) -> None:
     limited, lim_stats = read_pcap(pcap_file, packet_limit=3)
     assert len(limited) == 3
     assert lim_stats.packets_processed == 3
+
+
+def test_parse_ipv6_and_unsupported_other_frame() -> None:
+    ipv6_pkt = (
+        Ether(src="aa:bb:cc:00:00:01", dst="aa:bb:cc:00:00:02")
+        / IPv6(src="2001:db8::1", dst="2001:db8::2")
+        / TCP(sport=1234, dport=443, flags="S")
+    )
+    parsed_v6 = parse_packet(ipv6_pkt)
+    assert parsed_v6.protocol == "TCP"
+    assert parsed_v6.src_ip == "2001:db8::1"
+    assert parsed_v6.is_syn is True
+
+    other_pkt = Ether(src="aa:bb:cc:00:00:01", dst="ff:ff:ff:ff:ff:ff", type=0x88CC) / Raw(b"\x01\x02\x03")
+    parsed_other = parse_packet(other_pkt)
+    assert parsed_other.protocol == "OTHER"
+    assert parsed_other.src_ip is None
+
+
+def test_empty_missing_and_corrupt_pcap(tmp_path: Path) -> None:
+    missing = tmp_path / "does_not_exist.pcap"
+    with pytest.raises(FileNotFoundError):
+        read_pcap(missing)
+
+    # Valid empty PCAP (header only, 0 packets)
+    empty_valid = tmp_path / "empty_valid.pcap"
+    wrpcap(str(empty_valid), [])
+    pkts, stats = read_pcap(empty_valid)
+    assert pkts == []
+    assert stats.packets_captured == 0
+    assert stats.packets_processed == 0
+
+    # Zero-byte corrupt file
+    zero_byte = tmp_path / "corrupt.pcap"
+    zero_byte.write_bytes(b"")
+    with pytest.raises(CaptureError):
+        read_pcap(zero_byte)

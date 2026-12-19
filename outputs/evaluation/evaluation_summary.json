@@ -1,4 +1,14 @@
 {
+  "dataset_summary": {
+    "session_count": 5,
+    "benign_sessions": 1,
+    "attack_sessions": 4,
+    "total_packets_processed": 1195,
+    "baseline_training_windows": 60,
+    "threshold_sweep_windows_total": 78,
+    "threshold_sweep_positive_windows": 3,
+    "threshold_sweep_negative_windows": 75
+  },
   "experiments": [
     {
       "experiment_id": "exp_01",
@@ -13,10 +23,10 @@
       "packets_captured": 333,
       "packets_processed": 333,
       "parse_errors": 0,
-      "throughput_pps": 725.38,
-      "wall_latency_ms": 459.07,
-      "cpu_time_ms": 421.88,
-      "peak_memory_mb": 0.5956,
+      "throughput_pps": 1052.54,
+      "wall_latency_ms": 316.38,
+      "cpu_time_ms": 296.88,
+      "peak_memory_mb": 0.5959,
       "detection_latency_s": 60.0
     },
     {
@@ -32,9 +42,9 @@
       "packets_captured": 241,
       "packets_processed": 241,
       "parse_errors": 0,
-      "throughput_pps": 800.63,
-      "wall_latency_ms": 301.01,
-      "cpu_time_ms": 265.62,
+      "throughput_pps": 1140.61,
+      "wall_latency_ms": 211.29,
+      "cpu_time_ms": 203.12,
       "peak_memory_mb": 0.5383,
       "detection_latency_s": 8.05
     },
@@ -51,10 +61,10 @@
       "packets_captured": 154,
       "packets_processed": 154,
       "parse_errors": 0,
-      "throughput_pps": 722.88,
-      "wall_latency_ms": 213.04,
-      "cpu_time_ms": 187.5,
-      "peak_memory_mb": 0.4023,
+      "throughput_pps": 920.59,
+      "wall_latency_ms": 167.28,
+      "cpu_time_ms": 140.62,
+      "peak_memory_mb": 0.4022,
       "detection_latency_s": 9.05
     },
     {
@@ -70,9 +80,9 @@
       "packets_captured": 362,
       "packets_processed": 362,
       "parse_errors": 0,
-      "throughput_pps": 843.93,
-      "wall_latency_ms": 428.95,
-      "cpu_time_ms": 359.38,
+      "throughput_pps": 1219.54,
+      "wall_latency_ms": 296.83,
+      "cpu_time_ms": 296.88,
       "peak_memory_mb": 0.5817,
       "detection_latency_s": 9.05
     },
@@ -89,10 +99,10 @@
       "packets_captured": 105,
       "packets_processed": 105,
       "parse_errors": 0,
-      "throughput_pps": 751.37,
-      "wall_latency_ms": 139.74,
-      "cpu_time_ms": 140.62,
-      "peak_memory_mb": 0.3806,
+      "throughput_pps": 1139.91,
+      "wall_latency_ms": 92.11,
+      "cpu_time_ms": 93.75,
+      "peak_memory_mb": 0.3805,
       "detection_latency_s": 11.95
     }
   ],

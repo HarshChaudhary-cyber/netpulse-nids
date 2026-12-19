@@ -151,3 +151,52 @@ def test_arp_spoofing_indicator() -> None:
     assert len(alerts) == 1
     assert alerts[0].category == "arp_spoofing_indicator"
     assert "mapping changed" in alerts[0].reasons[0].lower()
+
+    # 0.0.0.0 RFC 5227 probe should be ignored
+    probe_alerts = monitor.process_packets(
+        [
+            ParsedPacket(
+                timestamp=4.0,
+                length=42,
+                protocol="ARP",
+                src_mac="cc:cc:cc:cc:cc:cc",
+                arp_op=1,
+                arp_psrc="0.0.0.0",
+                arp_hwsrc="cc:cc:cc:cc:cc:cc",
+            )
+        ]
+    )
+    assert probe_alerts == []
+
+
+def test_completed_high_syn_traffic_does_not_trigger_syn_flood() -> None:
+    baseline = _benign_baseline()
+    z_det = ZScoreDetector(baseline, z_threshold=3.0, min_windows=5)
+    engine = DetectionEngine(z_det, DetectorsConfig(), window_seconds=10.0)
+
+    legit_busy_win = WindowFeatures(
+        window_index=12,
+        window_start=120.0,
+        window_end=130.0,
+        src_ip="192.168.56.10",
+        packet_count=600,
+        total_bytes=48000,
+        packets_per_sec=60.0,
+        bytes_per_sec=4800.0,
+        unique_dst_ips=1,
+        unique_dst_ports=1,
+        tcp_syn_count=200,
+        tcp_syn_ack_count=0,
+        tcp_rst_count=0,
+        tcp_conn_attempts=200,
+        tcp_completed_handshakes=200,
+        tcp_incomplete_handshakes=0,
+        tcp_completion_ratio=1.0,
+        iat_mean=0.05,
+        iat_std=0.01,
+    )
+    alerts, _ = engine.analyze([legit_busy_win])
+    categories = {a.category for a in alerts}
+    assert "syn_flood" not in categories
+    assert "port_scan" not in categories
+    assert "statistical_anomaly" in categories

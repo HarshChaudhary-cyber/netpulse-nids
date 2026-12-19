@@ -71,6 +71,9 @@ def test_baseline_save_load_and_zscore_math(tmp_path: Path) -> None:
     by_feat = {s.feature: s for s in eval_res.all_scores}
     expected_z = (20.0 - 10.0) / math.sqrt(2.0)
     assert math.isclose(by_feat["packet_count"].z_score or 0.0, expected_z, rel_tol=1e-3)
+    # median=10.0, values=[8,10,10,10,12] -> |x-median|=[2,0,0,0,2] -> mad=0 -> fallback_std=1.0
+    assert by_feat["packet_count"].mad_z_score is not None
+    assert math.isclose(by_feat["packet_count"].mad_z_score, 0.67448975 * 10.0 / 1.0, rel_tol=1e-3)
     assert by_feat["tcp_rst_count"].status == "anomalous"
     assert by_feat["tcp_rst_count"].z_score == 5.0  # fallback_std=1.0
     assert len(eval_res.reasons) >= 2

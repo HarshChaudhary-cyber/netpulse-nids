@@ -91,3 +91,26 @@ def test_window_aggregation_and_iat_calculations() -> None:
     assert w1.tcp_rst_count == 1
     assert w1.iat_mean == 0.0
     assert w1.iat_std == 0.0
+
+
+def test_retransmitted_syn_and_duplicate_ack_do_not_corrupt_handshake_ratio() -> None:
+    pkts = [
+        # Initial SYN + retransmitted SYN (same 4-tuple and seq=1000)
+        _tcp_pkt(10.0, "10.0.0.1", "10.0.0.2", 51000, 443, "S", seq=1000),
+        _tcp_pkt(10.3, "10.0.0.1", "10.0.0.2", 51000, 443, "S", seq=1000),
+        # Server SYN-ACK + duplicate SYN-ACK
+        _tcp_pkt(10.4, "10.0.0.2", "10.0.0.1", 443, 51000, "SA", seq=2000, ack=1001),
+        _tcp_pkt(10.45, "10.0.0.2", "10.0.0.1", 443, 51000, "SA", seq=2000, ack=1001),
+        # Client ACK + duplicate ACK
+        _tcp_pkt(10.5, "10.0.0.1", "10.0.0.2", 51000, 443, "A", seq=1001, ack=2001),
+        _tcp_pkt(10.6, "10.0.0.1", "10.0.0.2", 51000, 443, "A", seq=1001, ack=2001),
+    ]
+    windows = extract_window_features(pkts, window_seconds=10.0, origin_timestamp=10.0)
+    client = next(w for w in windows if w.src_ip == "10.0.0.1")
+
+    # Wire SYN count reflects 2 SYNs observed, but connection tracker treats it as 1 attempt.
+    assert client.tcp_syn_count == 2
+    assert client.tcp_conn_attempts == 1
+    assert client.tcp_completed_handshakes == 1
+    assert client.tcp_incomplete_handshakes == 0
+    assert math.isclose(client.tcp_completion_ratio, 1.0)
