@@ -87,7 +87,12 @@ def detect_port_scan(
             "unique_dst_ports": window.unique_dst_ports,
             "dst_ports_sample": window.dst_ports_sample,
             "dst_ips_sample": window.dst_ips_sample,
+            "tcp_syn_count": window.tcp_syn_count,
+            "tcp_conn_attempts": window.tcp_conn_attempts,
+            "tcp_completed_handshakes": window.tcp_completed_handshakes,
             "tcp_completion_ratio": round(window.tcp_completion_ratio, 4),
+            "min_unique_dst_ports": cfg.min_unique_dst_ports,
+            "window_seconds": round(window.window_end - window.window_start, 2),
         },
     )
 
@@ -145,8 +150,11 @@ def detect_syn_flood(
         metadata={
             "syn_per_sec": round(syn_per_sec, 4),
             "tcp_syn_count": window.tcp_syn_count,
+            "tcp_conn_attempts": window.tcp_conn_attempts,
+            "tcp_completed_handshakes": window.tcp_completed_handshakes,
             "tcp_incomplete_handshakes": window.tcp_incomplete_handshakes,
             "tcp_completion_ratio": round(window.tcp_completion_ratio, 4),
+            "window_seconds": round(window_seconds, 2),
             "dst_ips_sample": window.dst_ips_sample,
         },
     )

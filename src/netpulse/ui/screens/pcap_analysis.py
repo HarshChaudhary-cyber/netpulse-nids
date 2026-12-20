@@ -11,6 +11,7 @@ from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.widgets import Button, DataTable, Input, Label, Select, Static, Switch
 
 from netpulse.capture import CaptureError
+from netpulse.explanations import explain_alert
 from netpulse.models import Alert
 from netpulse.ui.services import AppState, discover_files, run_pcap_analysis
 
@@ -208,20 +209,14 @@ class PcapAnalysisView(Container):
             pass
 
     def _show_alert_detail(self, alert: Alert) -> None:
+        exp = explain_alert(alert)
         lines = [
-            f"[bold #f0883e]{alert.category}[/] ({alert.severity.upper()}) | src={alert.src_ip}",
-            f"[#8b949e]{alert.confidence_note}[/]",
-            "[bold]Reasons:[/]",
+            f"[bold #f0883e]{exp.friendly_category}[/] — \"{exp.friendly_title}\"",
+            f"Risk: [bold]{exp.risk_level}[/] | Confidence: [bold]{exp.confidence_level}[/] | src={alert.src_ip}",
+            f"[bold]What happened:[/] {exp.what_happened}",
+            f"[bold]Why flagged:[/] {exp.why_flagged}",
+            f"[bold]Could this harm the computer?[/] {exp.could_harm}",
+            f"[bold]Next step:[/] {exp.recommendations[0] if exp.recommendations else ''}",
+            "[#8b949e]Open Security Alerts [5] for full guided actions and technical details.[/]",
         ]
-        for r in alert.reasons:
-            lines.append(f"  - {r}")
-        flagged_scores = [s for s in alert.feature_scores if s.get("status") == "anomalous"]
-        if flagged_scores:
-            lines.append("[bold]Anomalous Feature Scores:[/]")
-            for s in flagged_scores[:8]:
-                lines.append(
-                    f"  - {s['feature']}: obs={s['observed']:.2f}, "
-                    f"mean={s['baseline_mean']:.2f}, std={s['baseline_std']:.2f}, "
-                    f"z={s['z_score']}, mad_z={s['mad_z_score']}"
-                )
         self.query_one("#pcap-alert-detail", Static).update("\n".join(lines))

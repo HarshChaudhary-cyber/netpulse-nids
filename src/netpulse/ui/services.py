@@ -30,6 +30,9 @@ from netpulse.evaluation import (
 )
 from netpulse.features import extract_window_features
 from netpulse.models import Alert, CaptureStats, ParsedPacket, WindowFeatures
+from netpulse.protection import ProtectionManager, ProtectionPolicyConfig
+from netpulse.protection.audit import ProtectionStore
+from netpulse.protection.policy import get_local_host_ips
 
 
 @dataclass
@@ -61,6 +64,8 @@ class AppState:
     active_capture: bool = False
     evaluation_summary: Optional[dict[str, Any]] = None
     debug: bool = False
+    reviewed_alert_ids: set[str] = field(default_factory=set)
+    protection: ProtectionManager = field(default_factory=ProtectionManager)
 
 
 def initialize_app_state(
@@ -82,7 +87,18 @@ def initialize_app_state(
         cfg = NetPulseConfig()
         notices.append(f"Config load warning ({resolved_cfg_path}): {exc}. Using defaults.")
 
-    state = AppState(config_path=resolved_cfg_path, config=cfg, debug=debug)
+    state = AppState(
+        config_path=resolved_cfg_path,
+        config=cfg,
+        debug=debug,
+        protection=ProtectionManager(
+            store=ProtectionStore(
+                sqlite_path=cfg.storage.sqlite_db_path,
+                audit_jsonl_path="outputs/protection_audit.jsonl",
+            ),
+            policy_cfg=ProtectionPolicyConfig(mode="monitor_only"),
+        ),
+    )
 
     # Load existing baseline if present on disk (non-fatal if absent)
     b_path = Path(cfg.baseline.path)
@@ -253,6 +269,7 @@ def run_live_capture_analysis(
     stop_event: Optional[threading.Event] = None,
     on_packet: Optional[Callable[[ParsedPacket], None]] = None,
     save_alerts: bool = False,
+    protection_manager: Optional[ProtectionManager] = None,
 ) -> PcapAnalysisResult:
     """Execute finite live capture via Scapy sniff() and analyze captured packets."""
     packets, stats = capture_live(
@@ -267,13 +284,61 @@ def run_live_capture_analysis(
     if on_packet is not None:
         for p in packets:
             on_packet(p)
-    return _analyze_packets(
+    result = _analyze_packets(
         packets=packets,
         stats=stats,
         baseline=baseline,
         cfg=cfg,
         save_alerts=save_alerts,
     )
+    if protection_manager is not None and protection_manager.policy_cfg.mode == "automatic":
+        from netpulse.explanations import explain_alert
+
+        for alert in result.alerts:
+            protection_manager.process_alert_for_auto_protection(alert, explain_alert(alert))
+    return result
+
+
+def _enrich_alert_context(
+    alerts: list[Alert],
+    packets: list[ParsedPacket],
+    stats: CaptureStats,
+) -> None:
+    """Attach observed packet/capture context without altering detection algorithms."""
+    is_live = stats.source.startswith("live:")
+    iface = stats.source.removeprefix("live:") if is_live else None
+    local_ips = get_local_host_ips()
+
+    mac_by_ip: dict[str, str] = {}
+    protos_by_ip: dict[str, set[str]] = {}
+    dsts_by_ip: dict[str, set[str]] = {}
+    for pkt in packets:
+        if not pkt.src_ip:
+            continue
+        if pkt.src_mac and pkt.src_ip not in mac_by_ip:
+            mac_by_ip[pkt.src_ip] = pkt.src_mac
+        protos_by_ip.setdefault(pkt.src_ip, set()).add(pkt.protocol)
+        if pkt.dst_ip:
+            dsts_by_ip.setdefault(pkt.src_ip, set()).add(pkt.dst_ip)
+
+    for alert in alerts:
+        meta = alert.metadata
+        meta.setdefault("capture_location", stats.source)
+        meta.setdefault("is_historical", not is_live)
+        if iface and iface != "default":
+            meta.setdefault("interface", iface)
+        if alert.src_ip in mac_by_ip:
+            meta.setdefault("source_mac", mac_by_ip[alert.src_ip])
+        if alert.src_ip in protos_by_ip:
+            meta.setdefault("protocols", sorted(protos_by_ip[alert.src_ip]))
+        dsts = meta.get("dst_ips_sample") or sorted(dsts_by_ip.get(alert.src_ip, set()))
+        if alert.src_ip in local_ips:
+            direction = "outgoing"
+        elif any(d in local_ips for d in dsts):
+            direction = "incoming"
+        else:
+            direction = "unknown"
+        meta.setdefault("traffic_direction", direction)
 
 
 def _analyze_packets(
@@ -307,6 +372,7 @@ def _analyze_packets(
         window_seconds=cfg.windowing.window_seconds,
     )
     alerts, evaluations = engine.analyze(windows, packets=packets)
+    _enrich_alert_context(alerts, packets, stats)
 
     persisted: Optional[dict[str, Optional[str]]] = None
     if save_alerts:

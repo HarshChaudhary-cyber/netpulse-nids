@@ -219,6 +219,7 @@ class LiveMonitorView(Container):
                 self._stop_event,
                 None,
                 False,
+                state.protection,
             )
             state.total_packets_processed += result.stats.packets_processed
             state.last_analysis_source = result.source

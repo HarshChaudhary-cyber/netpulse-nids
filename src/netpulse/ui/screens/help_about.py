@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from textual.app import ComposeResult
 from textual.containers import Container, Vertical, VerticalScroll
-from textual.widgets import Static
+from textual.widgets import Button, Static
 
 from netpulse import __version__
+from netpulse.ui.widgets.modals import TutorialModal
 
 
 class HelpAboutView(Container):
@@ -15,11 +16,12 @@ class HelpAboutView(Container):
     def compose(self) -> ComposeResult:
         with VerticalScroll(classes="screen-scroll"):
             yield Static(f"Help & About NetPulse v{__version__}", classes="section-title")
+            yield Button("Open Quick Onboarding Tutorial", id="help-open-tutorial", variant="primary")
 
             with Vertical(classes="panel-box"):
                 yield Static("Keyboard Shortcuts", classes="section-title")
                 yield Static(
-                    "  [bold #f0883e]1 - 8[/]    Switch between sections (Dashboard .. Help)\n"
+                    "  [bold #f0883e]1 - 9[/]    Switch sections (1 Dashboard .. 8 Help, 9 Protection)\n"
                     "  [bold #f0883e]Tab[/]      Move focus between controls\n"
                     "  [bold #f0883e]Up/Down[/]  Navigate sidebar items and table rows\n"
                     "  [bold #f0883e]Enter[/]    Activate selected item or button\n"
@@ -47,5 +49,10 @@ class HelpAboutView(Container):
                     "and evaluation work with zero internet access.\n"
                     "- [bold #d29922]Live Capture Requirements:[/] Live Layer-2 capture requires Npcap (WinPcap-compatible mode) "
                     "on Windows, or root / CAP_NET_RAW on Linux. Captures run as bounded batches (packet limit / timeout).\n"
+                    "- [bold #8b949e]Protection Scope:[/] Local firewall rules protect ONLY this computer; network-wide protection requires a router or gateway firewall.\n"
                     "- [bold #8b949e]Research Scope:[/] Independent educational prototype; not developed for CERN or validated at enterprise scale."
                 )
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "help-open-tutorial":
+            self.app.push_screen(TutorialModal())

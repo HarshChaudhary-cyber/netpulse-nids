@@ -18,6 +18,7 @@ from netpulse.ui.screens import (
     HelpAboutView,
     LiveMonitorView,
     PcapAnalysisView,
+    ProtectionView,
     SettingsView,
 )
 from netpulse.ui.services import AppState, get_backend_status, initialize_app_state
@@ -40,6 +41,7 @@ class NetPulseApp(App[None]):
         Binding("6", "switch_tab('evaluation')", "Eval", show=False),
         Binding("7", "switch_tab('settings')", "Settings", show=False),
         Binding("8", "switch_tab('help')", "Help", show=False),
+        Binding("9", "switch_tab('protection')", "Protection", show=False),
         Binding("r", "refresh_views", "Refresh"),
         Binding("q", "quit", "Quit"),
         Binding("ctrl+c", "quit", "Quit", show=False),
@@ -55,7 +57,14 @@ class NetPulseApp(App[None]):
 
     def compose(self) -> ComposeResult:
         backend = get_backend_status()
-        yield StatusHeader(backend_ready=backend.layer2_available, backend_label=backend.status_label)
+        fw = self.state.protection.check_backend()
+        mode_lbl = self.state.protection.policy_cfg.mode.replace("_", " ").upper()
+        yield StatusHeader(
+            backend_ready=backend.layer2_available,
+            backend_label=backend.status_label,
+            protection_mode=mode_lbl,
+            firewall_label=fw.status_label,
+        )
 
         with Horizontal(id="main-body"):
             yield NavSidebar()
@@ -68,6 +77,7 @@ class NetPulseApp(App[None]):
                 yield EvaluationView(id="evaluation")
                 yield SettingsView(id="settings")
                 yield HelpAboutView(id="help")
+                yield ProtectionView(id="protection")
 
         yield Footer()
 
@@ -119,12 +129,20 @@ class NetPulseApp(App[None]):
             nav_list.index = target_idx
 
     def sync_views(self, probe_backend: bool = False) -> None:
-        """Refresh dashboard, baseline, alerts, evaluation, and header from AppState."""
+        """Refresh dashboard, baseline, alerts, evaluation, protection, and header from AppState."""
         backend = get_backend_status(probe_socket=probe_backend, refresh_windows_backend=probe_backend)
         backend_label = "CAPTURING" if self.state.active_capture else backend.status_label
         engine_label = "CAPTURING" if self.state.active_capture else "READY"
-        self.query_one(StatusHeader).update_status(engine_label, backend_label)
+        fw = self.state.protection.check_backend()
+        mode_lbl = self.state.protection.policy_cfg.mode.replace("_", " ").upper()
+        self.query_one(StatusHeader).update_status(
+            engine_label,
+            backend_label,
+            protection_mode=mode_lbl,
+            firewall_label=fw.status_label,
+        )
         self.query_one("#dashboard", DashboardView).refresh_from_state()
         self.query_one("#baseline", BaselineView).refresh_from_state()
         self.query_one("#alerts", AlertsView).refresh_from_state()
         self.query_one("#evaluation", EvaluationView).refresh_from_state()
+        self.query_one("#protection", ProtectionView).refresh_from_state()

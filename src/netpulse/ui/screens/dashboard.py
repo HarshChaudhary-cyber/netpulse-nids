@@ -6,8 +6,10 @@ from textual.app import ComposeResult
 from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.widgets import Button, DataTable, Static
 
+from netpulse.explanations import explain_alert
 from netpulse.ui.services import AppState, get_backend_status
 from netpulse.ui.widgets.common import StatCard, render_banner_text
+from netpulse.ui.widgets.modals import TutorialModal
 
 
 class DashboardView(Container):
@@ -27,11 +29,12 @@ class DashboardView(Container):
                 yield StatCard("card-last", "Last Source", "None", "Offline-ready")
 
             with Horizontal(classes="button-row"):
-                yield Button("Go to PCAP Analysis [3]", id="dash-go-pcap", variant="primary")
-                yield Button("Baseline Mgmt [4]", id="dash-go-baseline")
+                yield Button("Quick Tutorial", id="dash-tutorial", variant="primary")
                 yield Button("Security Alerts [5]", id="dash-go-alerts")
-                yield Button("Evaluation [6]", id="dash-go-eval")
-                yield Button("Refresh State [r]", id="dash-refresh")
+                yield Button("Protection [9]", id="dash-go-protection")
+                yield Button("PCAP Analysis [3]", id="dash-go-pcap")
+                yield Button("Baseline Mgmt [4]", id="dash-go-baseline")
+                yield Button("Refresh [r]", id="dash-refresh")
 
             with Vertical(classes="panel-box"):
                 yield Static("Recent Alerts (Actual Loaded / Detected Only)", classes="section-title")
@@ -46,6 +49,10 @@ class DashboardView(Container):
         state: AppState = self.app.state  # type: ignore[attr-defined]
         backend = get_backend_status()
 
+        fw = state.protection.check_backend()
+        mode_str = state.protection.policy_cfg.mode.replace("_", " ").upper()
+        fw_color = "#3fb950" if fw.status_label == "READY" else ("#d29922" if fw.status_label == "PERMISSION REQUIRED" else "#f85149")
+
         readiness = self.query_one("#dash-readiness", Static)
         live_tag = (
             f"[bold #3fb950]{backend.status_label}[/] ({backend.capture_backend})"
@@ -53,11 +60,13 @@ class DashboardView(Container):
             else f"[bold #d29922]{backend.status_label}[/] ({backend.headline})"
         )
         readiness.update(
-            f"[bold #e6edf3]ENGINE:[/] [bold #3fb950]READY[/]  |  "
-            f"[bold #e6edf3]PCAP ANALYSIS:[/] [bold #3fb950]READY[/]  |  "
-            f"[bold #e6edf3]LIVE CAPTURE ({backend.os_name}):[/] {live_tag}  |  "
-            f"[bold #e6edf3]RUNTIME:[/] [bold #3fb950]INTERNET NOT REQUIRED[/]\n"
-            f"[#8b949e]{backend.explanation} {backend.recommended_action}[/]"
+            f"[bold #e6edf3]Detection:[/] [bold #3fb950]READY[/]  |  "
+            f"[bold #e6edf3]PCAP Analysis:[/] [bold #3fb950]READY[/]  |  "
+            f"[bold #e6edf3]Live Capture ({backend.os_name}):[/] {live_tag}\n"
+            f"[bold #e6edf3]Protection Mode:[/] [bold #58a6ff]{mode_str}[/]  |  "
+            f"[bold #e6edf3]Firewall Protection:[/] [bold {fw_color}]{fw.status_label}[/]  |  "
+            f"[bold #e6edf3]Offline Runtime:[/] [bold #3fb950]YES (Internet Not Required)[/]\n"
+            f"[#8b949e]{backend.explanation} | Local firewall rules protect this computer only.[/]"
         )
 
         pkt_sub = (
@@ -98,21 +107,24 @@ class DashboardView(Container):
         table = self.query_one("#dash-alerts-table", DataTable)
         table.clear(columns=False)
         for alert in state.alerts[:8]:
-            reason = alert.reasons[0] if alert.reasons else alert.confidence_note
+            exp = explain_alert(alert)
             table.add_row(
-                alert.severity.upper(),
-                alert.category,
+                exp.risk_level,
+                exp.friendly_category,
                 alert.src_ip,
                 f"{alert.window_end:.2f}",
-                reason[:90],
+                exp.friendly_title[:90],
             )
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "dash-tutorial":
+            self.app.push_screen(TutorialModal())
+            return
         mapping = {
             "dash-go-pcap": "pcap",
             "dash-go-baseline": "baseline",
             "dash-go-alerts": "alerts",
-            "dash-go-eval": "evaluation",
+            "dash-go-protection": "protection",
         }
         if event.button.id in mapping:
             self.app.switch_section(mapping[event.button.id])  # type: ignore[attr-defined]

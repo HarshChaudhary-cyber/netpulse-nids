@@ -22,42 +22,79 @@ NAV_SECTIONS: list[tuple[str, str, str]] = [
     ("evaluation", "6", "Evaluation"),
     ("settings", "7", "Settings"),
     ("help", "8", "Help & About"),
+    ("protection", "9", "Protection"),
 ]
 
 
 class StatusHeader(Static):
     """Top status bar displaying NetPulse identity, runtime environment, and independent readiness."""
 
-    def __init__(self, backend_ready: bool = False, backend_label: str = "SETUP REQUIRED") -> None:
+    def __init__(
+        self,
+        backend_ready: bool = False,
+        backend_label: str = "SETUP REQUIRED",
+        protection_mode: str = "MONITOR ONLY",
+        firewall_label: str = "CHECK",
+    ) -> None:
         super().__init__(id="status-header")
         self._backend_ready = backend_ready
         self._backend_label = backend_label
         self._engine_status = "READY"
+        self._protection_mode = protection_mode
+        self._firewall_label = firewall_label
 
     def _format_title(self) -> str:
         os_info = f"{platform.system()} {platform.release()}"
         py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
-        return f"NETPULSE v{__version__}  |  Explainable Statistical NIDS  |  OS: {os_info}  |  Python: {py_ver}"
+        return f"NETPULSE v{__version__}  |  Network Security Monitor  |  OS: {os_info}  |  Python: {py_ver}"
 
-    def _format_meta(self, engine_status: str, live_status: str) -> str:
+    def _format_meta(
+        self,
+        engine_status: str,
+        live_status: str,
+        prot_mode: str,
+        fw_status: str,
+    ) -> str:
         return (
-            f"ENGINE: {engine_status}  |  PCAP ANALYSIS: READY  |  "
-            f"LIVE CAPTURE: {live_status}  |  RUNTIME: INTERNET NOT REQUIRED"
+            f"DETECTION: {engine_status} | PCAP: READY | LIVE: {live_status} | "
+            f"MODE: {prot_mode} | FIREWALL: {fw_status} | OFFLINE: YES"
         )
 
     def compose(self) -> ComposeResult:
         with Vertical(classes="header-grid"):
             yield Static(self._format_title(), id="banner-title")
             yield Static(
-                self._format_meta(self._engine_status, self._backend_label),
+                self._format_meta(
+                    self._engine_status,
+                    self._backend_label,
+                    self._protection_mode,
+                    self._firewall_label,
+                ),
                 id="header-meta",
             )
 
-    def update_status(self, engine_status: str, backend_label: str) -> None:
+    def update_status(
+        self,
+        engine_status: str,
+        backend_label: str,
+        protection_mode: str | None = None,
+        firewall_label: str | None = None,
+    ) -> None:
         self._engine_status = engine_status
         self._backend_label = backend_label
+        if protection_mode is not None:
+            self._protection_mode = protection_mode
+        if firewall_label is not None:
+            self._firewall_label = firewall_label
         meta = self.query_one("#header-meta", Static)
-        meta.update(self._format_meta(engine_status, backend_label))
+        meta.update(
+            self._format_meta(
+                engine_status,
+                backend_label,
+                self._protection_mode,
+                self._firewall_label,
+            )
+        )
 
 
 class StatCard(Vertical):

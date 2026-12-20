@@ -223,4 +223,24 @@ Footer {
     background: #161b22;
     color: #8b949e;
 }
+
+ConfirmBlockModal, TutorialModal {
+    align: center middle;
+}
+
+.modal-card {
+    width: 78;
+    max-width: 92%;
+    height: auto;
+    max-height: 85%;
+    background: #161b22;
+    border: thick #d97757;
+    padding: 1 2;
+}
+
+.modal-scroll {
+    height: auto;
+    max-height: 22;
+    margin-bottom: 1;
+}
 """
