@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
+import platform
+import threading
 import time
 from typing import Callable, Iterator, Optional
 
-from scapy.all import PcapReader, get_if_list, sniff  # type: ignore[attr-defined]
+from scapy.all import PcapReader, conf, get_if_list, sniff  # type: ignore[attr-defined]
 
 from netpulse.models import CaptureStats, ParsedPacket
 from netpulse.parser import parse_packet
@@ -14,6 +17,51 @@ from netpulse.parser import parse_packet
 
 class CaptureError(RuntimeError):
     """Raised when live packet capture or PCAP loading fails."""
+
+
+@dataclass(slots=True)
+class LiveCaptureBackendStatus:
+    """Honest report of whether Layer-2 live capture is supported on this host."""
+
+    available: bool
+    os_name: str
+    backend_detail: str
+    reason: str
+
+
+def check_live_capture_backend() -> LiveCaptureBackendStatus:
+    """Check whether Scapy has a usable Layer-2 live capture backend without capturing."""
+    os_name = platform.system()
+    if os_name == "Windows":
+        use_pcap = bool(getattr(conf, "use_pcap", False))
+        if not use_pcap:
+            return LiveCaptureBackendStatus(
+                available=False,
+                os_name=os_name,
+                backend_detail="Npcap/WinPcap not detected",
+                reason="Live Layer-2 capture on Windows requires Npcap (WinPcap-compatible mode). Offline PCAP analysis remains fully available.",
+            )
+        return LiveCaptureBackendStatus(
+            available=True,
+            os_name=os_name,
+            backend_detail="Npcap / libpcap provider enabled",
+            reason="Live Layer-2 capture backend detected (requires appropriate privileges).",
+        )
+
+    if os_name == "Linux":
+        return LiveCaptureBackendStatus(
+            available=True,
+            os_name=os_name,
+            backend_detail="Linux AF_PACKET / libpcap",
+            reason="Linux socket backend available (requires root or CAP_NET_RAW for live capture).",
+        )
+
+    return LiveCaptureBackendStatus(
+        available=bool(getattr(conf, "use_pcap", False)),
+        os_name=os_name,
+        backend_detail="Platform socket/libpcap",
+        reason="Verify libpcap permissions before live capture.",
+    )
 
 
 def list_interfaces() -> list[str]:
@@ -71,6 +119,7 @@ def capture_live(
     timeout_seconds: Optional[float] = None,
     promisc: bool = True,
     on_packet: Optional[Callable[[ParsedPacket], None]] = None,
+    stop_event: Optional[threading.Event] = None,
 ) -> tuple[list[ParsedPacket], CaptureStats]:
     """Capture live packets using Scapy sniff() with performance and error telemetry."""
     stats = CaptureStats(source=f"live:{interface or 'default'}")
@@ -103,6 +152,8 @@ def capture_live(
         sniff_kwargs["count"] = packet_limit
     if timeout_seconds is not None:
         sniff_kwargs["timeout"] = timeout_seconds
+    if stop_event is not None:
+        sniff_kwargs["stop_filter"] = lambda _pkt: stop_event.is_set()
 
     try:
         sniff(**sniff_kwargs)

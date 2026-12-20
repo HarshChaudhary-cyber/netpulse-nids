@@ -28,7 +28,10 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="netpulse",
         description="NetPulse: Explainable Statistical Network Intrusion Detection System",
     )
-    sub = parser.add_subparsers(dest="command", required=True)
+    parser.add_argument("--tui", action="store_true", help="Launch interactive Terminal UI")
+    parser.add_argument("--config", default=None, help="Path to YAML config file (TUI mode)")
+    parser.add_argument("--debug", action="store_true", help="Enable detailed diagnostics in TUI")
+    sub = parser.add_subparsers(dest="command", required=False)
 
     sub.add_parser("interfaces", help="List available network interfaces")
 
@@ -260,9 +263,27 @@ def _cmd_evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _launch_tui(config_path: Optional[str] = None, debug: bool = False) -> int:
+    try:
+        from netpulse.ui import run_tui
+    except ImportError as exc:
+        print(
+            f"[ERROR] Terminal UI dependencies (textual, rich) are missing: {exc}. "
+            "Install them with: pip install -r requirements.txt",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        return run_tui(config_path=config_path, debug=debug)
+    except KeyboardInterrupt:
+        return 0
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
+    if args.tui or args.command is None:
+        return _launch_tui(config_path=args.config, debug=args.debug)
     if args.command == "interfaces":
         return _cmd_interfaces()
     if args.command == "capture":
