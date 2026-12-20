@@ -27,13 +27,16 @@ Running `netpulse` (or `netpulse --tui`) opens a full-screen, Claude Code-inspir
 | [6] Evaluation        | [Packets]   [Live Capture]   [Alerts]   [Baseline]        |
 | [7] Settings          | [Recent Alerts DataTable & Quick Actions]                 |
 | [8] Help & About      |                                                           |
+| [9] Protection        |                                                           |
 +-----------------------+-----------------------------------------------------------+
-| 1-8 Sections | r Refresh | q / Ctrl+C Quit                                        |
+| 1-9 Sections | r Refresh | q / Ctrl+C Quit                                        |
 +-----------------------------------------------------------------------------------+
 ```
 
 ### Implemented Capabilities
-- **Interactive Terminal UI (`src/netpulse/ui/`)**: Full-screen Textual interface with Dashboard, Live Monitoring, PCAP Analysis, Baseline Management, Security Alerts (severity/category filters & score inspector), Evaluation & Reports (metrics tables + terminal bar charts), Settings, and Help.
+- **Interactive Terminal UI (`src/netpulse/ui/`)**: Full-screen Textual interface with Dashboard, Live Monitoring, PCAP Analysis, Baseline Management, plain-language Security Alerts (with confirmation-gated blocking), Evaluation & Reports, Settings, Help & Quick Tutorial, and Protection / Blocked Devices (`[9]`).
+- **Beginner-Friendly Explanation Engine (`src/netpulse/explanations/`)**: Offline deterministic engine translating technical alerts into plain-language summaries (`What happened?`, `Why flagged?`, `Where did it come from?`, `Could this harm the computer?`, `Risk` vs `Confidence`, and ordered recommendations) with expandable advanced technical metrics.
+- **Safe Firewall Protection (`src/netpulse/protection/`)**: Defaults to **Monitor Only**. Supports Windows Defender Firewall (`NetSecurity` PowerShell) and Ubuntu UFW with strict IP/direction validation, protected system address exclusions (localhost, local host, gateway, DNS, broadcast, multicast), Trusted Devices allowlist, local SQLite/JSONL protection audit history, and opt-in Automatic Protection restricted to verified high-confidence incoming non-LAN attacks.
 - **Offline PCAP & Live Capture (`capture.py`)**: Streaming PCAP reader (`PcapReader`) and Scapy `sniff()` wrapper with explicit capture telemetry (`packets_captured`, `packets_processed`, `parse_errors`, `throughput_pps`).
 - **Protocol Parsing (`parser.py`)**: Normalized extraction across Ethernet, IPv4/IPv6, TCP (distinguishing pure `SYN` from `SYN-ACK`), UDP, ICMP, and ARP.
 - **Flow & Windowed Feature Engineering (`features.py`)**: 10-second `(src_ip, window)` aggregation with bidirectional 4-tuple TCP handshake tracking (`TcpConnectionTracker`) so unrelated `SYN` and `SYN-ACK` packets are never conflated.
@@ -153,7 +156,7 @@ python -m netpulse
 ```
 
 ### Terminal UI Keyboard Shortcuts
-- `1`–`8`: Switch sections (`1` Dashboard, `2` Live Monitoring, `3` PCAP Analysis, `4` Baseline Management, `5` Security Alerts, `6` Evaluation & Reports, `7` Settings, `8` Help & About)
+- `1`–`9`: Switch sections (`1` Dashboard, `2` Live Monitoring, `3` PCAP Analysis, `4` Baseline Management, `5` Security Alerts, `6` Evaluation & Reports, `7` Settings, `8` Help & About, `9` Protection & Blocked Devices)
 - `Tab` / `Shift+Tab`: Move focus between inputs, tables, and buttons
 - `Up` / `Down`: Navigate sidebar items and table rows
 - `Enter`: Activate focused button or select alert row for detailed explanation

@@ -66,11 +66,12 @@ def test_tui_startup_navigation_resize_and_ctrl_c() -> None:
             assert switcher.current == "dashboard"
             assert "NETPULSE" in str(app.query_one("#banner-title", Static).render())
             header_meta = str(app.query_one("#header-meta", Static).render())
-            assert "PCAP ANALYSIS: READY" in header_meta
-            assert "RUNTIME: INTERNET NOT REQUIRED" in header_meta
-            assert "LIVE CAPTURE:" in header_meta
+            assert "DETECTION: READY" in header_meta
+            assert "PCAP: READY" in header_meta
+            assert "OFFLINE: YES" in header_meta
+            assert "LIVE:" in header_meta
 
-            # Keyboard shortcuts 2..8 then back to 1
+            # Keyboard shortcuts 2..9 then back to 1
             for key, expected in [
                 ("2", "live"),
                 ("3", "pcap"),
@@ -79,6 +80,7 @@ def test_tui_startup_navigation_resize_and_ctrl_c() -> None:
                 ("6", "evaluation"),
                 ("7", "settings"),
                 ("8", "help"),
+                ("9", "protection"),
                 ("1", "dashboard"),
             ]:
                 await pilot.press(key)
@@ -97,9 +99,18 @@ def test_tui_startup_navigation_resize_and_ctrl_c() -> None:
     asyncio.run(_run())
 
 
-def test_tui_pcap_baseline_alerts_evaluation_and_error_handling() -> None:
+def test_tui_pcap_baseline_alerts_evaluation_and_error_handling(tmp_path: Path) -> None:
+    from netpulse.protection import ProtectionManager
+    from netpulse.protection.audit import ProtectionStore
+
     async def _run() -> None:
         app = NetPulseApp(config_path="configs/netpulse.example.yaml")
+        app.state.protection = ProtectionManager(
+            store=ProtectionStore(
+                sqlite_path=tmp_path / "tui_test.db",
+                audit_jsonl_path=tmp_path / "tui_audit.jsonl",
+            )
+        )
         async with app.run_test(size=(130, 40)) as pilot:
             await pilot.pause()
 
@@ -139,14 +150,45 @@ def test_tui_pcap_baseline_alerts_evaluation_and_error_handling() -> None:
             assert app.query_one("#pcap-alerts-table", DataTable).row_count >= 1
             assert app.query_one("#pcap-src-table", DataTable).row_count >= 1
 
-            # 3. Security alerts filtering
+            # 3. Friendly Security Alerts screen, review without trusting, and protection screen
             await pilot.press("5")
             await pilot.pause(0.05)
             alerts_table = app.query_one("#alerts-table", DataTable)
             assert alerts_table.row_count >= 1
+            detail_txt = str(app.query_one("#alerts-detail-box", Static).render())
+            assert "WHAT HAPPENED?" in detail_txt
+            assert "WHERE DID IT COME FROM?" in detail_txt
+            assert "WHAT SHOULD I DO?" in detail_txt
+
+            await _click_visible(pilot, app, "#alert-review-btn")
+            assert "did not add the IP to Trusted Devices" in str(
+                app.query_one("#alert-action-status", Static).render()
+            )
+            assert app.state.protection.trusted_ips() == set()
+
             app.query_one("#alerts-cat-filter", Select).value = "port_scan"
             await pilot.pause(0.1)
             assert alerts_table.row_count >= 1
+
+            # Block button opens confirmation dialog; Cancel must NOT apply any block
+            await _click_visible(pilot, app, "#alert-block-btn")
+            await pilot.pause(0.1)
+            assert app.screen.__class__.__name__ == "ConfirmBlockModal"
+            await pilot.click("#confirm-cancel")
+            await pilot.pause(0.1)
+            assert "Block cancelled" in str(app.query_one("#alert-action-status", Static).render())
+            assert app.state.protection.store.list_blocked_rules() == []
+
+            # 3b. Protection screen [9] trust device add/remove
+            await pilot.press("9")
+            await pilot.pause(0.05)
+            assert "Protection Mode: MONITOR ONLY" in str(
+                app.query_one("#prot-status-banner", Static).render()
+            )
+            app.query_one("#prot-trust-ip", Input).value = "198.51.100.55"
+            app.query_one("#prot-trust-label", Input).value = "Lab Peer"
+            await _click_visible(pilot, app, "#prot-trust-add")
+            assert "198.51.100.55" in app.state.protection.trusted_ips()
 
             # 4. Evaluation screen display
             await pilot.press("6")
@@ -231,7 +273,7 @@ def test_tui_live_monitor_windows_npcap_setup_and_recheck(monkeypatch) -> None:
         app = NetPulseApp(config_path="configs/netpulse.example.yaml")
         async with app.run_test(size=(130, 40)) as pilot:
             await pilot.pause()
-            assert "LIVE CAPTURE: SETUP REQUIRED" in str(app.query_one("#header-meta", Static).render())
+            assert "LIVE: SETUP REQUIRED" in str(app.query_one("#header-meta", Static).render())
 
             await pilot.press("2")
             await pilot.pause()
@@ -245,6 +287,6 @@ def test_tui_live_monitor_windows_npcap_setup_and_recheck(monkeypatch) -> None:
             await _click_visible(pilot, app, "#live-check-backend")
             ok_msg = await _wait_for_static(pilot, app, "#live-status", "Backend check passed")
             assert "Backend check passed" in ok_msg
-            assert "LIVE CAPTURE: READY" in str(app.query_one("#header-meta", Static).render())
+            assert "LIVE: READY" in str(app.query_one("#header-meta", Static).render())
 
     asyncio.run(_run())
