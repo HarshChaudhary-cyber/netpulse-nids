@@ -10,7 +10,30 @@
 
 NetPulse inspects packet traffic (from live network interfaces via Scapy or offline PCAP captures), aggregates activity by source IP and configurable time window (default: 10 seconds), learns a statistical baseline from benign traffic, and raises explainable alerts when traffic deviates from normal patterns or exhibits port-scan, SYN-flood, or ARP-conflict indicators.
 
+Running `netpulse` (or `netpulse --tui`) opens a full-screen, Claude Code-inspired **Textual Terminal UI** (`src/netpulse/ui/`) while preserving all existing CLI subcommands (`interfaces`, `capture`, `train-baseline`, `analyze`, `evaluate`).
+
+### Terminal UI Overview
+
+```text
++-----------------------------------------------------------------------------------+
+| NETPULSE v0.1.0 | Explainable Statistical NIDS   OS | Python | Mode: OFFLINE-READY|
++-----------------------+-----------------------------------------------------------+
+| NAVIGATION            |  _   _      _   ____        _                           |
+| [1] Dashboard         | | \ | | ___| |_|  _ \ _   _| |___  ___                  |
+| [2] Live Monitoring   | |  \| |/ _ \ __| |_) | | | | / __|/ _ \                 |
+| [3] PCAP Analysis     | | |\  |  __/ |_|  __/| |_| | \__ \  __/                 |
+| [4] Baseline Mgmt     | |_| \_|\___|\__|_|    \__,_|_|___/\___|                 |
+| [5] Security Alerts   |                                                           |
+| [6] Evaluation        | [Packets]   [Live Capture]   [Alerts]   [Baseline]        |
+| [7] Settings          | [Recent Alerts DataTable & Quick Actions]                 |
+| [8] Help & About      |                                                           |
++-----------------------+-----------------------------------------------------------+
+| 1-8 Sections | r Refresh | q / Ctrl+C Quit                                        |
++-----------------------------------------------------------------------------------+
+```
+
 ### Implemented Capabilities
+- **Interactive Terminal UI (`src/netpulse/ui/`)**: Full-screen Textual interface with Dashboard, Live Monitoring, PCAP Analysis, Baseline Management, Security Alerts (severity/category filters & score inspector), Evaluation & Reports (metrics tables + terminal bar charts), Settings, and Help.
 - **Offline PCAP & Live Capture (`capture.py`)**: Streaming PCAP reader (`PcapReader`) and Scapy `sniff()` wrapper with explicit capture telemetry (`packets_captured`, `packets_processed`, `parse_errors`, `throughput_pps`).
 - **Protocol Parsing (`parser.py`)**: Normalized extraction across Ethernet, IPv4/IPv6, TCP (distinguishing pure `SYN` from `SYN-ACK`), UDP, ICMP, and ARP.
 - **Flow & Windowed Feature Engineering (`features.py`)**: 10-second `(src_ip, window)` aggregation with bidirectional 4-tuple TCP handshake tracking (`TcpConnectionTracker`) so unrelated `SYN` and `SYN-ACK` packets are never conflated.
@@ -109,12 +132,62 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-> **Windows Note:** Offline PCAP parsing, baseline training, anomaly scoring, and evaluation work on Windows 11 with **no** Npcap driver, VirtualBox, or Linux utilities required. Npcap (with WinPcap-compatible mode) is only required if you later run live NIC capture (`netpulse capture` / `netpulse analyze --live`) on Windows; `netpulse interfaces` lists adapter identifiers, while live capture raises a clear `CaptureError` when no libpcap/Npcap provider is present.
+### Launching the Interactive Terminal UI
 
-Run automated tests:
+**Windows (PowerShell / Windows Terminal):**
+```powershell
+.\.venv\Scripts\Activate.ps1
+netpulse
+# or explicitly:
+netpulse --tui
+python -m netpulse
+```
+
+**Ubuntu Linux (Bash / Terminal):**
+```bash
+source .venv/bin/activate
+netpulse
+# or explicitly:
+netpulse --tui
+python -m netpulse
+```
+
+### Terminal UI Keyboard Shortcuts
+- `1`–`8`: Switch sections (`1` Dashboard, `2` Live Monitoring, `3` PCAP Analysis, `4` Baseline Management, `5` Security Alerts, `6` Evaluation & Reports, `7` Settings, `8` Help & About)
+- `Tab` / `Shift+Tab`: Move focus between inputs, tables, and buttons
+- `Up` / `Down`: Navigate sidebar items and table rows
+- `Enter`: Activate focused button or select alert row for detailed explanation
+- `r`: Refresh session statistics and tables
+- `q` or `Ctrl+C`: Exit NetPulse cleanly
+
+### Offline Installation (Air-Gapped / Wheelhouse)
+
+1. On a connected machine matching the target OS/Python version, download all wheels:
+   ```bash
+   pip download -r requirements.txt -d wheelhouse/
+   ```
+2. On the offline target machine, install from the local wheelhouse with zero internet access:
+   ```bash
+   pip install --no-index --find-links wheelhouse -r requirements.txt
+   pip install --no-index --no-build-isolation --no-deps -e .
+   ```
+
+### Offline Runtime Guarantee
+Once installed, NetPulse requires **zero internet access** at runtime: no cloud APIs, no external telemetry, no remote fonts/assets, and no automatic update checks. PCAP parsing, baseline training, Z-score/MAD anomaly scoring, alert persistence, and evaluation all run locally.
+
+### Live Capture Requirements
+- **Windows 10/11**: Offline PCAP analysis works without extra drivers. Live Layer-2 capture requires Npcap (installed in WinPcap-compatible mode). Without Npcap, `netpulse interfaces` lists adapter IDs while live capture reports a clear `CaptureError` and keeps offline features active.
+- **Ubuntu Linux**: Live Layer-2 capture uses `AF_PACKET`/`libpcap` and requires `sudo` or `CAP_NET_RAW`. Captures in the UI and CLI run as bounded batches (packet limit / timeout).
+
+### Run Automated Tests
 ```powershell
 pytest
 ```
+
+### Troubleshooting
+- **Terminal UI dependencies missing**: Ensure `textual` and `rich` are installed via `pip install -r requirements.txt`.
+- **Small terminal window**: NetPulse adapts sidebar width and stat cards dynamically on resize, and all screens scroll vertically.
+- **Windows VS Code PowerShell Extension startup quote error**: If your Windows username contains an apostrophe (e.g., `Harsh's PC`), the VS Code PowerShell Extension startup banner may print `TerminatorExpectedAtEndOfString` before showing the prompt; open a standard **PowerShell** terminal tab or run commands directly at the `PS ...>` prompt.
 
 ### One-Command Windows Offline Demo
 

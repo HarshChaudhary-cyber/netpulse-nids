@@ -1,4 +1,4 @@
-name: Windows Offline CI
+name: Cross-Platform Offline CI
 
 on:
   push:
@@ -51,3 +51,36 @@ jobs:
             & $cmd
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+
+  ubuntu-test-and-eval:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies and package
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e .
+
+      - name: Run pytest suite (including TUI)
+        shell: bash
+        run: |
+          pytest
+
+      - name: Verify offline CLI workflow
+        shell: bash
+        run: |
+          netpulse --help
+          python scripts/generate_sample_pcaps.py
+          netpulse train-baseline --pcap data/sample_pcaps/exp_00_train_benign.pcap --config configs/netpulse.example.yaml --out outputs/ci_baseline.json
+          netpulse analyze --pcap data/sample_pcaps/exp_02_port_scan_syn.pcap --baseline outputs/ci_baseline.json --config configs/netpulse.example.yaml
+          netpulse evaluate --manifest data/sample_pcaps/manifest.json --baseline outputs/ci_baseline.json --config configs/netpulse.example.yaml --out-dir outputs/ci_eval
