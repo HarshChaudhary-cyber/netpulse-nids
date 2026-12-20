@@ -55,8 +55,7 @@ class NetPulseApp(App[None]):
 
     def compose(self) -> ComposeResult:
         backend = get_backend_status()
-        backend_label = "READY" if backend.available else "OFFLINE-ONLY"
-        yield StatusHeader(backend_ready=backend.available, backend_label=backend_label)
+        yield StatusHeader(backend_ready=backend.layer2_available, backend_label=backend.status_label)
 
         with Horizontal(id="main-body"):
             yield NavSidebar()
@@ -119,10 +118,10 @@ class NetPulseApp(App[None]):
         if nav_list.index != target_idx:
             nav_list.index = target_idx
 
-    def sync_views(self) -> None:
+    def sync_views(self, probe_backend: bool = False) -> None:
         """Refresh dashboard, baseline, alerts, evaluation, and header from AppState."""
-        backend = get_backend_status()
-        backend_label = "ACTIVE" if self.state.active_capture else ("READY" if backend.available else "OFFLINE-ONLY")
+        backend = get_backend_status(probe_socket=probe_backend, refresh_windows_backend=probe_backend)
+        backend_label = "CAPTURING" if self.state.active_capture else backend.status_label
         engine_label = "CAPTURING" if self.state.active_capture else "READY"
         self.query_one(StatusHeader).update_status(engine_label, backend_label)
         self.query_one("#dashboard", DashboardView).refresh_from_state()

@@ -6,6 +6,7 @@ import asyncio
 from pathlib import Path
 
 import pytest
+from textual.containers import VerticalScroll
 from textual.widgets import Button, ContentSwitcher, DataTable, Input, Select, Static
 
 from netpulse.cli import main
@@ -14,8 +15,11 @@ from netpulse.ui.app import NetPulseApp
 
 async def _click_visible(pilot, app: NetPulseApp, selector: str) -> None:
     btn = app.query_one(selector, Button)
-    btn.scroll_visible(animate=False)
-    await pilot.pause(0.05)
+    for anc in btn.ancestors:
+        if isinstance(anc, VerticalScroll):
+            anc.scroll_to_widget(btn, animate=False)
+            break
+    await pilot.pause(0.1)
     await pilot.click(selector)
     await pilot.pause(0.05)
 
@@ -61,6 +65,10 @@ def test_tui_startup_navigation_resize_and_ctrl_c() -> None:
             switcher = app.query_one("#content-switcher", ContentSwitcher)
             assert switcher.current == "dashboard"
             assert "NETPULSE" in str(app.query_one("#banner-title", Static).render())
+            header_meta = str(app.query_one("#header-meta", Static).render())
+            assert "PCAP ANALYSIS: READY" in header_meta
+            assert "RUNTIME: INTERNET NOT REQUIRED" in header_meta
+            assert "LIVE CAPTURE:" in header_meta
 
             # Keyboard shortcuts 2..8 then back to 1
             for key, expected in [
@@ -148,13 +156,95 @@ def test_tui_pcap_baseline_alerts_evaluation_and_error_handling() -> None:
             assert app.query_one("#eval-exp-table", DataTable).row_count == 5
             assert app.query_one("#eval-thresh-table", DataTable).row_count == 8
 
-            # 5. Live monitoring invalid input guard
+            # 5. Live monitoring UI status, refresh, backend check, and invalid input guard
             await pilot.press("2")
             await pilot.pause(0.05)
+            await _click_visible(pilot, app, "#live-refresh-ifaces")
+            assert "Refreshed" in str(app.query_one("#live-status", Static).render())
+
+            await _click_visible(pilot, app, "#live-check-backend")
+            check_msg = await _wait_for_static(pilot, app, "#live-status", "Backend check")
+            assert "Backend check" in check_msg
+
             app.query_one("#live-count", Input).value = "0"
             await _click_visible(pilot, app, "#live-start")
             live_err = await _wait_for_static(pilot, app, "#live-status", "Invalid input")
             assert "Invalid input" in live_err
 
     assert Path("data/sample_pcaps/exp_02_port_scan_syn.pcap").exists()
+    asyncio.run(_run())
+
+
+def test_tui_live_monitor_windows_npcap_setup_and_recheck(monkeypatch) -> None:
+    from netpulse.capture import CaptureBackendDiagnostic
+    import netpulse.ui.screens.live_monitor as lm_mod
+    import netpulse.ui.app as app_mod
+
+    missing_diag = CaptureBackendDiagnostic(
+        os_name="Windows",
+        os_release="11",
+        scapy_version="2.8.0",
+        capture_backend="Unavailable (_NotAvailableSocket)",
+        npcap_installed=False,
+        npcap_service_status="NOT_INSTALLED",
+        scapy_use_pcap=False,
+        scapy_use_npcap=False,
+        interfaces=[r"\Device\NPF_{TEST}"],
+        layer2_available=False,
+        permission_issue=False,
+        status_code="npcap_not_installed",
+        status_label="SETUP REQUIRED",
+        headline="Windows Packet Capture Driver Missing",
+        explanation="NetPulse can analyse existing PCAP files, but live network capture requires Npcap on Windows.",
+        recommended_action="Download Npcap from https://npcap.com/#download",
+        details="mocked missing npcap",
+    )
+    ready_diag = CaptureBackendDiagnostic(
+        os_name="Windows",
+        os_release="11",
+        scapy_version="2.8.0",
+        capture_backend="Npcap (Scapy libpcap/L2listen)",
+        npcap_installed=True,
+        npcap_service_status="RUNNING",
+        scapy_use_pcap=True,
+        scapy_use_npcap=True,
+        interfaces=[r"\Device\NPF_{TEST}"],
+        layer2_available=True,
+        permission_issue=False,
+        status_code="ready",
+        status_label="READY",
+        headline="Windows Live Capture Ready",
+        explanation="Npcap driver and Scapy Layer-2 capture backend are ready.",
+        recommended_action="Select a network adapter and click 'Start Capture'.",
+        details="mocked ready npcap",
+    )
+
+    state_holder = {"diag": missing_diag}
+
+    def _fake_status(probe_socket=False, refresh_windows_backend=False, interface=None):
+        return state_holder["diag"]
+
+    monkeypatch.setattr(app_mod, "get_backend_status", _fake_status)
+    monkeypatch.setattr(lm_mod, "get_backend_status", _fake_status)
+
+    async def _run() -> None:
+        app = NetPulseApp(config_path="configs/netpulse.example.yaml")
+        async with app.run_test(size=(130, 40)) as pilot:
+            await pilot.pause()
+            assert "LIVE CAPTURE: SETUP REQUIRED" in str(app.query_one("#header-meta", Static).render())
+
+            await pilot.press("2")
+            await pilot.pause()
+            panel_text = str(app.query_one("#live-backend-box", Static).render())
+            assert "STATUS: SETUP REQUIRED" in panel_text
+            assert "Windows Packet Capture Driver Missing" in panel_text
+            assert "https://npcap.com/#download" in panel_text
+
+            # Simulate user installing Npcap and clicking Check Capture Backend Again
+            state_holder["diag"] = ready_diag
+            await _click_visible(pilot, app, "#live-check-backend")
+            ok_msg = await _wait_for_static(pilot, app, "#live-status", "Backend check passed")
+            assert "Backend check passed" in ok_msg
+            assert "LIVE CAPTURE: READY" in str(app.query_one("#header-meta", Static).render())
+
     asyncio.run(_run())

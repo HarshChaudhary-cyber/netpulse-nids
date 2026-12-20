@@ -45,6 +45,7 @@ class CaptureStats:
     packets_dropped: Optional[int] = None
     parse_errors: int = 0
     elapsed_seconds: float = 0.0
+    interrupted: bool = False
 
     @property
     def throughput_pps(self) -> float:

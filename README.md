@@ -175,9 +175,27 @@ python -m netpulse
 ### Offline Runtime Guarantee
 Once installed, NetPulse requires **zero internet access** at runtime: no cloud APIs, no external telemetry, no remote fonts/assets, and no automatic update checks. PCAP parsing, baseline training, Z-score/MAD anomaly scoring, alert persistence, and evaluation all run locally.
 
-### Live Capture Requirements
-- **Windows 10/11**: Offline PCAP analysis works without extra drivers. Live Layer-2 capture requires Npcap (installed in WinPcap-compatible mode). Without Npcap, `netpulse interfaces` lists adapter IDs while live capture reports a clear `CaptureError` and keeps offline features active.
-- **Ubuntu Linux**: Live Layer-2 capture uses `AF_PACKET`/`libpcap` and requires `sudo` or `CAP_NET_RAW`. Captures in the UI and CLI run as bounded batches (packet limit / timeout).
+### Live Capture Requirements (Optional System Driver vs. Python Dependencies)
+
+Python packages (`scapy`, `textual`, `numpy`, `pandas`, `matplotlib`, `PyYAML`) are sufficient for all **offline** PCAP analysis, baseline training, anomaly scoring, and evaluation. Live Layer-2 packet capture additionally requires an OS capture driver/permission:
+
+- **Windows 10/11 (Npcap Required for Live Capture)**:
+  1. Download Npcap from https://npcap.com/#download (do **not** install legacy WinPcap).
+  2. Run the Npcap installer. Per Scapy's current Windows documentation, leave **WinPcap API-compatible mode disabled** unless required by an older third-party tool.
+  3. Restart Windows if prompted, then restart NetPulse and click **Check Capture Backend Again** in the Live Monitoring view.
+  - **Scapy integration details**: On Windows, Scapy initializes `conf.use_pcap` and loads `wpcap.dll` / `Packet.dll` from `C:\Windows\System32\Npcap` to bind `conf.L2listen` (`conf.use_npcap = True`). Without Npcap, `get_if_list()` can still enumerate adapters, but `conf.L2listen` resolves to `_NotAvailableSocket`. NetPulse intentionally does **not** fall back to `conf.L3socket` because Ethernet headers and ARP frames are required for ARP spoofing indicators and Layer-2 parsing.
+  - **Windows verification commands**:
+    ```powershell
+    sc.exe query npcap
+    netpulse interfaces
+    netpulse capture --count 5 --timeout 5
+    ```
+  - **Permission troubleshooting**: If Npcap was installed with *"Restrict Npcap driver's access to Administrators only"*, run NetPulse from an Administrator PowerShell/Windows Terminal (or reinstall without that restriction).
+
+- **Ubuntu Linux**:
+  - Uses native `AF_PACKET` / `libpcap` (no Npcap needed).
+  - Live capture requires `sudo` or `CAP_NET_RAW` (`sudo setcap cap_net_raw,cap_net_admin=eip $(which python3)`).
+  - Captures in the UI and CLI run as bounded batches (`packet_limit` / `timeout_seconds`).
 
 ### Run Automated Tests
 ```powershell

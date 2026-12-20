@@ -18,7 +18,7 @@ Screen {
 
 #status-header {
     height: auto;
-    min-height: 4;
+    max-height: 7;
     background: #161b22;
     border: tall #30363d;
     padding: 0 2;
@@ -26,21 +26,22 @@ Screen {
 }
 
 .header-grid {
-    layout: horizontal;
+    layout: vertical;
     height: auto;
-    align-vertical: middle;
 }
 
 #banner-title {
     width: 1fr;
+    height: auto;
     color: #d97757;
     text-style: bold;
 }
 
 #header-meta {
-    width: auto;
+    width: 1fr;
+    height: auto;
     color: #8b949e;
-    text-align: right;
+    text-align: left;
 }
 
 #main-body {

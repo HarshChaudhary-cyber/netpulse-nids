@@ -13,9 +13,10 @@ from netpulse.alerts import AlertStore
 from netpulse.anomaly import AnomalyEvaluation, ZScoreDetector
 from netpulse.baseline import TrafficBaseline, fit_baseline
 from netpulse.capture import (
+    CaptureBackendDiagnostic,
     LiveCaptureBackendStatus,
     capture_live,
-    check_live_capture_backend,
+    diagnose_capture_backend,
     list_interfaces,
     read_pcap,
 )
@@ -202,9 +203,17 @@ def load_existing_evaluation_summary(results_dir: str | Path) -> Optional[dict[s
         return None
 
 
-def get_backend_status() -> LiveCaptureBackendStatus:
-    """Return live packet capture backend readiness."""
-    return check_live_capture_backend()
+def get_backend_status(
+    probe_socket: bool = False,
+    refresh_windows_backend: bool = False,
+    interface: Optional[str] = None,
+) -> CaptureBackendDiagnostic:
+    """Return live packet capture backend readiness and diagnostics."""
+    return diagnose_capture_backend(
+        interface=interface,
+        probe_socket=probe_socket,
+        refresh_windows_backend=refresh_windows_backend,
+    )
 
 
 def get_available_interfaces() -> list[str]:

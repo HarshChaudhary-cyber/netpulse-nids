@@ -26,38 +26,38 @@ NAV_SECTIONS: list[tuple[str, str, str]] = [
 
 
 class StatusHeader(Static):
-    """Top status bar displaying NetPulse identity, runtime environment, and readiness."""
+    """Top status bar displaying NetPulse identity, runtime environment, and independent readiness."""
 
-    def __init__(self, backend_ready: bool = False, backend_label: str = "Checking...") -> None:
+    def __init__(self, backend_ready: bool = False, backend_label: str = "SETUP REQUIRED") -> None:
         super().__init__(id="status-header")
         self._backend_ready = backend_ready
         self._backend_label = backend_label
         self._engine_status = "READY"
 
-    def compose(self) -> ComposeResult:
+    def _format_title(self) -> str:
         os_info = f"{platform.system()} {platform.release()}"
         py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
-        with Horizontal(classes="header-grid"):
+        return f"NETPULSE v{__version__}  |  Explainable Statistical NIDS  |  OS: {os_info}  |  Python: {py_ver}"
+
+    def _format_meta(self, engine_status: str, live_status: str) -> str:
+        return (
+            f"ENGINE: {engine_status}  |  PCAP ANALYSIS: READY  |  "
+            f"LIVE CAPTURE: {live_status}  |  RUNTIME: INTERNET NOT REQUIRED"
+        )
+
+    def compose(self) -> ComposeResult:
+        with Vertical(classes="header-grid"):
+            yield Static(self._format_title(), id="banner-title")
             yield Static(
-                f"NETPULSE v{__version__}  |  Explainable Statistical NIDS",
-                id="banner-title",
-            )
-            yield Static(
-                f"OS: {os_info}  |  Python: {py_ver}  |  Mode: OFFLINE-READY  |  "
-                f"Engine: {self._engine_status}  |  Live: {self._backend_label}",
+                self._format_meta(self._engine_status, self._backend_label),
                 id="header-meta",
             )
 
     def update_status(self, engine_status: str, backend_label: str) -> None:
         self._engine_status = engine_status
         self._backend_label = backend_label
-        os_info = f"{platform.system()} {platform.release()}"
-        py_ver = f"{sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
         meta = self.query_one("#header-meta", Static)
-        meta.update(
-            f"OS: {os_info}  |  Python: {py_ver}  |  Mode: OFFLINE-READY  |  "
-            f"Engine: {engine_status}  |  Live: {backend_label}"
-        )
+        meta.update(self._format_meta(engine_status, backend_label))
 
 
 class StatCard(Vertical):

@@ -48,14 +48,16 @@ class DashboardView(Container):
 
         readiness = self.query_one("#dash-readiness", Static)
         live_tag = (
-            f"[bold #3fb950]AVAILABLE[/] ({backend.backend_detail})"
-            if backend.available
-            else f"[bold #d29922]UNAVAILABLE[/] ({backend.backend_detail})"
+            f"[bold #3fb950]{backend.status_label}[/] ({backend.capture_backend})"
+            if backend.layer2_available
+            else f"[bold #d29922]{backend.status_label}[/] ({backend.headline})"
         )
         readiness.update(
-            f"[bold #e6edf3]System Readiness:[/] Offline PCAP/Baseline/Evaluation Engine: "
-            f"[bold #3fb950]READY (No Internet Required)[/]  |  Live Capture ({backend.os_name}): {live_tag}\n"
-            f"[#8b949e]{backend.reason}[/]"
+            f"[bold #e6edf3]ENGINE:[/] [bold #3fb950]READY[/]  |  "
+            f"[bold #e6edf3]PCAP ANALYSIS:[/] [bold #3fb950]READY[/]  |  "
+            f"[bold #e6edf3]LIVE CAPTURE ({backend.os_name}):[/] {live_tag}  |  "
+            f"[bold #e6edf3]RUNTIME:[/] [bold #3fb950]INTERNET NOT REQUIRED[/]\n"
+            f"[#8b949e]{backend.explanation} {backend.recommended_action}[/]"
         )
 
         pkt_sub = (
@@ -67,8 +69,8 @@ class DashboardView(Container):
             str(state.total_packets_processed), pkt_sub
         )
         self.query_one("#card-capture", StatCard).set_value(
-            "ACTIVE" if state.active_capture else "IDLE",
-            backend.backend_detail,
+            "ACTIVE" if state.active_capture else backend.status_label,
+            backend.capture_backend,
         )
         high_cnt = sum(1 for a in state.alerts if a.severity.lower() == "high")
         self.query_one("#card-alerts", StatCard).set_value(
